@@ -43,7 +43,7 @@ class Settings:
     @property
     def secrets(self) -> list[str]:
         """Values that must never appear in logs."""
-        values = [self.secret_key, env("DB_PASSWORD") or ""]
+        values = [self.secret_key, env("DB_PASSWORD") or "", env("CLICKHOUSE_PASSWORD") or ""]
         return [v for v in values if len(v) >= 4]
 
 
@@ -66,6 +66,13 @@ def load_settings() -> Settings:
     if not db_url.startswith(("postgresql", "mysql", "sqlite")):
         raise ConfigError("DB_URL must be PostgreSQL (postgresql+psycopg://) or MySQL (mysql+pymysql://)")
 
+    clickhouse_url = env("CLICKHOUSE_URL") or None
+    if clickhouse_url and "${CLICKHOUSE_PASSWORD}" in clickhouse_url:
+        password = env("CLICKHOUSE_PASSWORD")
+        if not password:
+            raise ConfigError("CLICKHOUSE_URL requires CLICKHOUSE_PASSWORD(_FILE) to expand its password reference")
+        clickhouse_url = clickhouse_url.replace("${CLICKHOUSE_PASSWORD}", quote(password, safe=""))
+
     backend = (env("STORAGE_BACKEND", "local") or "local").lower()
     if backend not in ("local", "s3", "gcs"):
         raise ConfigError("STORAGE_BACKEND must be local, s3 or gcs")
@@ -79,7 +86,7 @@ def load_settings() -> Settings:
         app_version=env("APP_VERSION", "dev"),
         git_sha=env("GIT_SHA", ""),
         db_url=db_url,
-        clickhouse_url=env("CLICKHOUSE_URL") or None,
+        clickhouse_url=clickhouse_url,
         storage_backend=backend,
         bucket=bucket,
         secret_key=secret_key,

@@ -86,3 +86,17 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_clickhouse_password_from_file(tmp_path, monkeypatch):
+    (tmp_path / "clickhouse").write_text("a@b:c/d%")
+    monkeypatch.setenv("SECRET_KEY", GOOD_KEY)
+    monkeypatch.setenv("DB_URL", "sqlite://")
+    monkeypatch.setenv("CLICKHOUSE_PASSWORD_FILE", str(tmp_path / "clickhouse"))
+    monkeypatch.setenv(
+        "CLICKHOUSE_URL",
+        "clickhouse://analytics:${CLICKHOUSE_PASSWORD}@clickhouse:8123/campus",
+    )
+
+    settings = load_settings()
+    assert settings.clickhouse_url == "clickhouse://analytics:a%40b%3Ac%2Fd%25@clickhouse:8123/campus"

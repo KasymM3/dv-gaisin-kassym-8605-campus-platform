@@ -7,6 +7,7 @@ Failures are logged and never break the main request.
 
 import logging
 from datetime import UTC, datetime
+from urllib.parse import unquote, urlsplit
 
 log = logging.getLogger("campus.analytics")
 
@@ -29,7 +30,13 @@ class Analytics:
         try:
             import clickhouse_connect
 
-            self.client = clickhouse_connect.get_client(dsn=url)
+            parsed = urlsplit(url)
+            # ClickHouse Connect reads the DSN credentials without URL-decoding them.
+            self.client = clickhouse_connect.get_client(
+                dsn=url,
+                username=unquote(parsed.username or ""),
+                password=unquote(parsed.password or ""),
+            )
             self.client.command(DDL)
             log.info("clickhouse analytics enabled")
         except Exception as exc:  # analytics must never take the app down

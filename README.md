@@ -1,56 +1,49 @@
-# campus-app — final project template
+# Gym classes — CSS4003 DevOps 2
 
-> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
-> Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
-
-
-A small, production-shaped web service that you **deploy and operate** for your
-final project. The app is done for you, already observable and configurable.
-Your job is everything around it: infrastructure, containers, orchestration,
-CI/CD, secrets, monitoring, logging, security and the database.
-
-Click **Use this template** to create your own repository (public, so it works
-as a portfolio). Read your course's final-project assignment for the exact
-requirements and your personal variant.
+Gym classes is a service for scheduling classes such as yoga, boxing and fitness training. It is based on the [CSS4003 DevOps 2 course template](https://github.com/weeebdev-edu/css4003-final-project).
 
 ## What the app does
 
-- Stores **items** (title, description) in a relational database:
-  **PostgreSQL** or **MySQL**.
-- Stores **attachments** in object storage: a local folder, **Amazon S3** or
-  **Google Cloud Storage**.
-- Optionally records every write as an event in **ClickHouse** (analytics).
-- Exposes **health checks**, **Prometheus metrics** and **JSON logs**.
-- Has a **password policy checker** you can use in your security checks.
+- Stores gym classes (title and description) in MySQL.
+- Records class changes as analytics events in ClickHouse.
+- Supports local attachments and exposes health checks, Prometheus metrics and JSON logs.
 
-## Run it locally (5 minutes)
+## Run locally
 
-You need Docker with Compose.
+Install Docker with Compose, then copy the example configuration. In `.env`,
+replace the example credentials and generate a unique `SECRET_KEY` using the command
+in the file. MySQL and ClickHouse passwords are URL-encoded by the application.
 
 ```bash
-cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + PostgreSQL
-curl localhost:8000/readyz      # {"ready":true,...}
-curl -X POST localhost:8000/api/items -H 'content-type: application/json' -d '{"title":"hello"}'
+cp .env.example .env
+docker compose up -d --build --wait
+curl -fsS http://localhost:8000/readyz
+curl -fsS http://localhost:8000/info
+curl -fsS -X POST http://localhost:8000/api/items \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Morning Yoga","description":"Monday at 09:00"}'
+curl -fsS http://localhost:8000/api/items
 ```
 
-Other local setups:
+The app binds to localhost. Interactive docs are at `http://localhost:8000/docs`.
+Use `APP_PORT=8080 docker compose up -d --build --wait` if port 8000 is in use.
+Add `--profile monitoring` to start local Prometheus and Grafana.
+
+To inspect ClickHouse, run the query from inside its container:
 
 ```bash
-# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
-docker compose --profile mysql up --build
-# ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
-docker compose --profile clickhouse up --build
-# Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
-docker compose --profile monitoring up --build
-# Port already taken on your machine? APP_PORT=8080 GRAFANA_PORT=3300 docker compose ...
+docker compose exec -T clickhouse sh -c '
+  clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" \
+    --query "SELECT action, count() FROM campus.events GROUP BY action"
+'
 ```
 
-Run the tests and the linter without Docker:
+The application still supports PostgreSQL. To use it for local development, start
+the additional service with `--profile postgres`, set `DB_URL` in `.env` to
+`'postgresql+psycopg://app_rw:${DB_PASSWORD}@postgres:5432/campus'`, and start
+PostgreSQL before switching the app over.
 
-```bash
-make venv && make test && make lint
-```
+Run lint and unit tests with `make venv && make lint && make test`.
 
 ## Configuration (environment variables)
 
@@ -61,16 +54,17 @@ secrets are mounted).
 | Variable | Required | Example / default | Meaning |
 |---|---|---|---|
 | `SECRET_KEY` | **yes** | 48 random chars | App secret. The app refuses to start if it's missing or shorter than 32 characters. |
-| `DB_URL` | **yes** | `postgresql+psycopg://app_rw:${DB_PASSWORD}@db:5432/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
+| `DB_URL` | **yes** | `mysql+pymysql://app_rw:${DB_PASSWORD}@mysql:3306/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
 | `DB_PASSWORD` | if `DB_URL` has `${DB_PASSWORD}` | from your secret manager | Filled into `DB_URL` and URL-encoded by the app. |
-| `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
+| `CLICKHOUSE_URL` | no | `clickhouse://analytics:${CLICKHOUSE_PASSWORD}@clickhouse:8123/campus` | Enables the ClickHouse events table. |
+| `CLICKHOUSE_PASSWORD` | if `CLICKHOUSE_URL` has `${CLICKHOUSE_PASSWORD}` | from your secret manager | Filled into `CLICKHOUSE_URL` and URL-encoded. |
 | `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
 | `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |
-| `APP_NAME` | no | `campus-app` | Shown on the home page. |
-| `APP_OWNER` | no | `Ivanov Ivan (230103001)` | **Put your name and ID here.** Shown on `/` and `/info`. |
+| `APP_NAME` | no | `Gym classes` | Shown on the home page. |
+| `APP_OWNER` | no | `Local developer` | Display name shown on `/` and `/info`. |
 | `APP_VERSION`, `GIT_SHA` | no | set by your CI | Shown on `/info`; useful to prove which release is running. |
 | `LOG_LEVEL`, `LOG_FORMAT` | no | `INFO`, `json` | Logging. Keep JSON in production. |
-| `PASSWORD_MIN_LENGTH` | no | `12` | Used by the password checker. |
+| `PASSWORD_MIN_LENGTH` | no | `13` | Required minimum length for this deployment. A special character is also required. |
 
 Cloud credentials are **not** configured here. boto3 (AWS) and
 google-cloud-storage (GCP) use their default credential chains: an instance
@@ -104,28 +98,3 @@ compose.yaml         LOCAL development only
 deploy/local/        Prometheus + Grafana config for the local monitoring profile
 .github/workflows/   ci.yml: lint + tests only
 ```
-
-## What is deliberately left for you
-
-The template stops at "runs on my laptop". Your project adds, depending on your
-course and variant:
-
-- **Infrastructure as code** (Terraform) for your cloud: AWS **or** GCP.
-- **Networking**: your own VPC, subnets and firewall rules; the database is
-  never reachable from the internet.
-- **Orchestration**: Kubernetes manifests or a Helm chart (Deployment,
-  Service, Ingress, probes using `/healthz` and `/readyz`, resource limits,
-  autoscaling), or the platform your variant requires.
-- **Database**: your own PostgreSQL / MySQL (and ClickHouse if your variant
-  has it) with separate roles (`admin`, `app_rw`, `app_ro`), a password policy
-  and backups. Start from `app/sql/`, then harden it.
-- **Secrets**: a cloud secret manager (AWS Secrets Manager / SSM Parameter
-  Store, or GCP Secret Manager), delivered to the app as env vars or files.
-- **CI/CD**: extend `ci.yml` with image build, security checks (secret scan,
-  image scan, dependency audit, password policy), push to a registry, deploy
-  and rollback.
-- **Monitoring and logging**: scrape `/metrics`, dashboards, alert rules,
-  central collection of the JSON logs.
-
-Keep the app code mostly as it is: you're graded on how you build, ship, secure
-and run it, not on new features.
