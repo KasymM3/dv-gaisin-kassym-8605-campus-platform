@@ -1,4 +1,5 @@
 .env
+.env.*
 *.env
 !.env.example
 .venv/
@@ -9,12 +10,19 @@ __pycache__/
 .ruff_cache/
 data/
 .DS_Store
-# Terraform
+/evidence/
+
+# Terraform working files. Keep .terraform.lock.hcl in Git.
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+tfplan
 *.tfvars
+*.tfvars.json
 !*.tfvars.example
-# keys
+
+# Private keys and Kubernetes credentials.
 *.pem
 *.key
+kubeconfig*
