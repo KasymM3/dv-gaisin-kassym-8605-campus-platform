@@ -79,10 +79,14 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --pull --tag gym-classes:ci .
+      - name: Check the runtime user and database drivers
+        run: |
+          docker run --rm --entrypoint python gym-classes:ci -c \
+            'import os; import clickhouse_connect, psycopg, pymysql; assert os.getuid() == 10001'
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.77.0
-      - run: trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 gym-classes:ci
+      - run: trivy image --image-src docker --scanners vuln --no-progress --severity HIGH,CRITICAL --exit-code 1 gym-classes:ci
 
   iac:
     runs-on: ubuntu-latest
