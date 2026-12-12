@@ -96,5 +96,13 @@ tests/               pytest suite (uses SQLite, no services needed)
 Dockerfile           multi-stage, non-root, with HEALTHCHECK
 compose.yaml         LOCAL development only
 deploy/local/        Prometheus + Grafana config for the local monitoring profile
-.github/workflows/   ci.yml: lint + tests only
+.github/workflows/   CI: lint, tests, builds and security gates
 ```
+
+
+## Pull request checks
+
+Open changes as pull requests against protected `main`. CI runs Ruff, Pytest,
+the variant password policy tests, a container build with Trivy image scanning,
+Gitleaks over the Git history, pip-audit and Trivy configuration scanning.
+The required `merge-gate` reports success only when every job succeeds.
