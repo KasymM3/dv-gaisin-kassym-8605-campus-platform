@@ -20,10 +20,10 @@ variable "resource_prefix" {
   default     = "dv-gaisin-kassym-8605"
 }
 
-variable "github_repository" {
-  description = "Case-sensitive GitHub owner/repository for OIDC."
+variable "github_repository_subject" {
+  description = "Case-sensitive immutable GitHub OIDC owner@ID/repository@ID subject segment."
   type        = string
-  default     = "KasymM3/dv-gaisin-kassym-8605-campus-platform"
+  default     = "KasymM3@71558325/dv-gaisin-kassym-8605-campus-platform@1493870771"
 }
 
 variable "existing_oidc_provider_arn" {
@@ -61,8 +61,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 locals {
   oidc_provider_arn = var.existing_oidc_provider_arn != null ? var.existing_oidc_provider_arn : aws_iam_openid_connect_provider.github[0].arn
   subjects = {
-    deploy  = "repo:${var.github_repository}:ref:refs/heads/main"
-    release = "repo:${var.github_repository}:environment:prod"
+    deploy  = "repo:${var.github_repository_subject}:ref:refs/heads/main"
+    release = "repo:${var.github_repository_subject}:environment:prod"
   }
 }
 
