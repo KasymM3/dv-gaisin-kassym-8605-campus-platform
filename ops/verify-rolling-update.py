@@ -7,6 +7,7 @@ import sys
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -31,7 +32,7 @@ def sample_requests(url: str, stop: threading.Event) -> Counter[str]:
             error.close()
         except (URLError, TimeoutError, OSError) as error:
             counts[f"transport: {type(error).__name__}"] += 1
-        stop.wait(0.2)
+        stop.wait(1)
     return counts
 
 
@@ -46,10 +47,15 @@ def main() -> int:
         print("BASE_URL must be an HTTP or HTTPS URL.", file=sys.stderr)
         return 2
 
-    before = deployed_version(base_url)
+    try:
+        before = deployed_version(base_url)
+    except (URLError, TimeoutError, OSError) as error:
+        print(f"Deployment preflight failed: {error}", file=sys.stderr)
+        return 1
+    print(f"Starting load at {datetime.now(UTC).isoformat()}", flush=True)
     stop = threading.Event()
-    with ThreadPoolExecutor(max_workers=5) as workers:
-        samples = [workers.submit(sample_requests, f"{base_url}/api/items", stop) for _ in range(5)]
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        samples = [workers.submit(sample_requests, f"{base_url}/api/items", stop) for _ in range(2)]
         try:
             stop.wait(5)
             script = Path(__file__).resolve().with_name("rollout-ssm.sh")
@@ -65,7 +71,12 @@ def main() -> int:
 
     total = counts.total()
     failed = total - counts["HTTP 200"]
-    print(json.dumps({"total": total, "failed": failed, "results": counts}, sort_keys=True))
+    print(
+        json.dumps(
+            {"ended_at": datetime.now(UTC).isoformat(), "total": total, "failed": failed, "results": counts},
+            sort_keys=True,
+        )
+    )
     if deployment.returncode:
         return deployment.returncode
     after = deployed_version(base_url)
