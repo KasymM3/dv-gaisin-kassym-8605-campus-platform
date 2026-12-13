@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -20,20 +21,23 @@ def deployed_version(base_url: str) -> tuple[str, str]:
         return info["git_sha"], info["version"]
 
 
-def sample_requests(url: str, stop: threading.Event) -> Counter[str]:
+def sample_requests(url: str, stop: threading.Event) -> tuple[Counter[str], list[float]]:
+    latencies: list[float] = []
     counts: Counter[str] = Counter()
     while not stop.is_set():
+        started = time.monotonic()
         try:
-            with urlopen(url, timeout=5) as response:  # noqa: S310
+            with urlopen(url, timeout=10) as response:  # noqa: S310
                 response.read()
                 counts[f"HTTP {response.status}"] += 1
+                latencies.append((time.monotonic() - started) * 1000)
         except HTTPError as error:
             counts[f"HTTP {error.code}"] += 1
             error.close()
         except (URLError, TimeoutError, OSError) as error:
             counts[f"transport: {type(error).__name__}"] += 1
         stop.wait(1)
-    return counts
+    return counts, latencies
 
 
 def main() -> int:
@@ -66,14 +70,25 @@ def main() -> int:
         finally:
             stop.set()
         counts: Counter[str] = Counter()
+        latencies = []
         for sample in samples:
-            counts.update(sample.result())
+            sample_counts, sample_latencies = sample.result()
+            counts.update(sample_counts)
+            latencies.extend(sample_latencies)
 
     total = counts.total()
     failed = total - counts["HTTP 200"]
+    latencies.sort()
+    p95_ms = round(latencies[(len(latencies) * 95 + 99) // 100 - 1], 1) if latencies else None
     print(
         json.dumps(
-            {"ended_at": datetime.now(UTC).isoformat(), "total": total, "failed": failed, "results": counts},
+            {
+                "ended_at": datetime.now(UTC).isoformat(),
+                "total": total,
+                "failed": failed,
+                "results": counts,
+                "p95_success_ms": p95_ms,
+            },
             sort_keys=True,
         )
     )
