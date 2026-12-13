@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+namespace='${prefix}'
+deployment="deployment/$namespace-app"
+repository='${repository_url}'
+
+exec 9>/run/lock/gym-classes-deployment.lock
+flock -w 30 9
+
+kube=(/usr/local/bin/k3s kubectl -n "$namespace")
+snapshot() {
+  "$${kube[@]}" get "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="gym-classes")].image}{"\t"}{.spec.template.spec.containers[?(@.name=="gym-classes")].env[?(@.name=="GIT_SHA")].value}{"\t"}{.spec.template.spec.containers[?(@.name=="gym-classes")].env[?(@.name=="APP_VERSION")].value}{"\n"}'
+}
+
+printf 'Before: '
+snapshot
+case "$SSM_Mode" in
+  deploy)
+    [[ $SSM_Digest =~ ^sha256:[0-9a-f]{64}$ && $SSM_Commit =~ ^[0-9a-f]{40}$ ]]
+    [[ $SSM_Version =~ ^(git-[0-9a-f]{12}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]
+    image="$repository@$SSM_Digest"
+    printf -v patch '{"spec":{"template":{"spec":{"initContainers":[{"name":"wait-for-clickhouse","image":"%s"}],"containers":[{"name":"gym-classes","image":"%s","env":[{"name":"APP_VERSION","value":"%s"},{"name":"GIT_SHA","value":"%s"}]}]}}}}' \
+      "$image" "$image" "$SSM_Version" "$SSM_Commit"
+    "$${kube[@]}" patch "$deployment" --type=strategic --field-manager=gym-deploy -p "$patch"
+    ;;
+  rollback)
+    "$${kube[@]}" rollout history "$deployment"
+    "$${kube[@]}" rollout undo "$deployment"
+    ;;
+  *) exit 2 ;;
+esac
+
+"$${kube[@]}" rollout status "$deployment" --timeout=220s
+"$${kube[@]}" rollout history "$deployment"
+printf 'After: '
+snapshot
