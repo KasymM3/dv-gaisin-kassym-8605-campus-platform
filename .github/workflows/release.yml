@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gym-classes-deployment
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a version tag on the main branch history
+        run: |
+          [[ $GITHUB_REF_NAME =~ ^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+
+  deploy:
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      OWN_RELEASE_ROLE: ${{ vars.AWS_RELEASE_ROLE }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      SSM_DOCUMENT: ${{ vars.SSM_DOCUMENT }}
+      K3S_INSTANCE_ID: ${{ vars.K3S_INSTANCE_ID }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Require the production role
+        run: test -n "$OWN_RELEASE_ROLE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.OWN_RELEASE_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: github-release-${{ github.run_id }}
+      - name: Publish the semver image tag
+        run: bash ops/publish-image.sh "$GITHUB_SHA" "$GITHUB_REF_NAME"
+      - name: Deploy the release and verify it
+        run: bash ops/rollout-ssm.sh deploy "$IMAGE_DIGEST" "$GITHUB_SHA" "$GITHUB_REF_NAME"
