@@ -18,3 +18,9 @@ The calculator reports **USD 54.72 per month** with **USD 0.00 upfront**. The ba
 Storage for ECR and S3 and request counts are modelling assumptions. The calculator uses zero billable data transfer in this baseline. Credits, taxes, chargeable transfer and snapshots are outside the estimate. The four gp3 volumes total 80 GiB with baseline IOPS and throughput. The architecture has no managed NAT Gateway.
 
 The AWS stack was still provisioned at the time of this estimate. Archive required evidence and data outside the stack before teardown. The AWS Calculator export is included with the report deliverables.
+
+## Updated AWS configuration after the in-place resize
+
+The saved AWS Pricing Calculator baseline above used `t3.small` for k3s. The existing k3s instance was updated to `m7i-flex.large` in the same availability zone. The AWS Price List API reports $0.09576/hour for Linux On-Demand in us-east-1. The original k3s rate was $0.0208/hour. With the same 730-hour utilization and unchanged storage and networking assumptions, the increase is **$54.72/month**, for an updated **$109.44/month** estimate before credits and taxes.
+
+The account-wide AWS Budget alerts on actual spend above 80% and 100% of the $120 monthly threshold. This is an alerting threshold for account charges rather than a charge cap.

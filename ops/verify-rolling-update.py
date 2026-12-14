@@ -14,6 +14,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+REQUEST_WORKERS = 5
+MINIMUM_SAMPLE_SECONDS = 120
+
 
 def deployed_version(base_url: str) -> tuple[str, str]:
     with urlopen(f"{base_url}/info", timeout=10) as response:  # noqa: S310
@@ -58,15 +61,16 @@ def main() -> int:
         return 1
     print(f"Starting load at {datetime.now(UTC).isoformat()}", flush=True)
     stop = threading.Event()
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        samples = [workers.submit(sample_requests, f"{base_url}/api/items", stop) for _ in range(2)]
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=REQUEST_WORKERS) as workers:
+        samples = [workers.submit(sample_requests, f"{base_url}/api/items", stop) for _ in range(REQUEST_WORKERS)]
         try:
             stop.wait(5)
             script = Path(__file__).resolve().with_name("rollout-ssm.sh")
             deployment = subprocess.run(  # noqa: S603
                 ["/bin/bash", str(script), "deploy", *sys.argv[2:]], check=False
             )
-            stop.wait(5)
+            stop.wait(max(5, MINIMUM_SAMPLE_SECONDS - (time.monotonic() - started)))
         finally:
             stop.set()
         counts: Counter[str] = Counter()
@@ -85,6 +89,8 @@ def main() -> int:
             {
                 "ended_at": datetime.now(UTC).isoformat(),
                 "total": total,
+                "duration_s": round(time.monotonic() - started, 1),
+                "workers": REQUEST_WORKERS,
                 "failed": failed,
                 "results": counts,
                 "p95_success_ms": p95_ms,
