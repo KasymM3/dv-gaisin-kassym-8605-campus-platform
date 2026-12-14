@@ -1,0 +1,8 @@
+fullnameOverride: dv-gaisin-kassym-8605-alloy
+controller:
+  type: deployment
+  replicas: 1
+alloy:
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 500m, memory: 256Mi}

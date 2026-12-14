@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+for attempt in $(seq 1 30); do
+  if dnf install -y nftables; then
+    break
+  fi
+  if (( attempt == 30 )); then
+    exit 1
+  fi
+  sleep 15
+done
+
+cat >/etc/sysctl.d/99-gym-nat.conf <<'CONF'
+net.ipv4.ip_forward = 1
+CONF
+
+install -d -m 0755 /etc/nftables
+cat >/etc/nftables/gym-nat.nft <<'RULES'
+table ip gym_nat {
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ip saddr ${private_subnet_cidr} tcp dport 443 ct state new accept
+    }
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        ip saddr ${private_subnet_cidr} masquerade
+    }
+}
+RULES
+
+cat >/etc/systemd/system/gym-nat.service <<'UNIT'
+[Unit]
+Description=Gym classes private subnet NAT
+After=network-online.target systemd-sysctl.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/nftables/gym-nat.nft
+ExecStartPost=/usr/sbin/sysctl -p /etc/sysctl.d/99-gym-nat.conf
+ExecStop=/usr/sbin/nft delete table ip gym_nat
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now gym-nat.service amazon-ssm-agent

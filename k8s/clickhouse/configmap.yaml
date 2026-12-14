@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-gaisin-kassym-8605-clickhouse-config
+  namespace: dv-gaisin-kassym-8605
+data:
+  low-resource.xml: |
+    <clickhouse>
+      <logger>
+        <level>information</level>
+        <size>16M</size>
+        <count>2</count>
+      </logger>
+      <max_server_memory_usage>402653184</max_server_memory_usage>
+      <mark_cache_size>16777216</mark_cache_size>
+      <uncompressed_cache_size>8388608</uncompressed_cache_size>
+      <trace_log remove="1"/>
+      <text_log remove="1"/>
+      <metric_log remove="1"/>
+      <asynchronous_metric_log remove="1"/>
+    </clickhouse>

@@ -65,7 +65,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        db.create_schema()
+        if settings.db_auto_create_schema:
+            db.create_schema()
         app.state.analytics = Analytics(settings.clickhouse_url, settings.app_owner)
         log.info("started", extra={"event": "startup"})
         log.info("db=%s storage=%s version=%s", settings.db_engine, settings.storage_backend, settings.app_version)

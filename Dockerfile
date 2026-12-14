@@ -20,7 +20,7 @@ ENV PATH="/venv/bin:$PATH" \
 RUN adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=build /venv /venv
-COPY app ./app
+COPY --chmod=u=rwX,go=rX app ./app
 RUN mkdir -p /app/data/uploads && chown -R app:app /app/data
 USER app
 EXPOSE 8000

@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-gaisin-kassym-8605-app
+  namespace: dv-gaisin-kassym-8605
+spec:
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: gym-classes
+  template:
+    metadata:
+      labels:
+        app: gym-classes
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: dv-gaisin-kassym-8605-ecr
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-clickhouse
+          image: registry.invalid/gym-classes:git-sha
+          args:
+            - python
+            - -c
+            - |
+              from urllib.request import urlopen
+              with urlopen("http://dv-gaisin-kassym-8605-clickhouse:8123/ping", timeout=5) as response:
+                  assert response.status == 200
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: gym-classes
+          image: registry.invalid/gym-classes:git-sha
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: dv-gaisin-kassym-8605-config
+            - secretRef:
+                name: dv-gaisin-kassym-8605-app-secrets
+          env:
+            - name: APP_VERSION
+              value: DEPLOY_APP_VERSION
+            - name: GIT_SHA
+              value: DEPLOY_GIT_SHA
+            - name: PASSWORD_MIN_LENGTH
+              valueFrom:
+                configMapKeyRef:
+                  name: dv-gaisin-kassym-8605-config
+                  key: MINIMUM_LENGTH
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 10"]
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: aws-config
+              mountPath: /etc/gym
+              readOnly: true
+            - name: storage-credentials
+              mountPath: /var/run/secrets/gym-s3
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+        - name: aws-config
+          configMap:
+            name: dv-gaisin-kassym-8605-aws-sdk
+            items:
+              - key: aws-config
+                path: aws-config
+        - name: storage-credentials
+          secret:
+            secretName: dv-gaisin-kassym-8605-s3-credentials
+            defaultMode: 0440

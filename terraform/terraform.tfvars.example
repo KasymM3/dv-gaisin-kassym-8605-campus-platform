@@ -1,0 +1,20 @@
+aws_region          = "us-east-1"
+availability_zone   = "us-east-1a"
+resource_prefix     = "dv-gaisin-kassym-8605"
+vpc_cidr            = "10.60.0.0/16"
+public_subnet_cidr  = "10.60.1.0/24"
+private_subnet_cidr = "10.60.11.0/24"
+
+# Amazon Linux 2023, x86_64, kernel 6.1, from the regional AWS public SSM parameter.
+ami_id            = "ami-0f293769d5acd59b0"
+k3s_instance_type = "t3.small"
+db_instance_type  = "t3.small"
+nat_instance_type = "t3.micro"
+k3s_version       = "v1.36.7+k3s1"
+mysql_image       = "mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378"
+
+backup_retention_days = 7
+
+# bucket_name_suffix             = "unique123"
+# enable_https_ingress           = true
+# existing_instance_profile_name = "LabInstanceProfile"
