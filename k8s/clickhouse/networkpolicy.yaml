@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dv-gaisin-kassym-8605-clickhouse-ingress
+  namespace: dv-gaisin-kassym-8605
+spec:
+  podSelector:
+    matchLabels:
+      app: clickhouse
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gym-classes
+      ports:
+        - protocol: TCP
+          port: 8123

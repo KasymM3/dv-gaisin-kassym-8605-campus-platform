@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dv-gaisin-kassym-8605-clickhouse
+  namespace: dv-gaisin-kassym-8605
+spec:
+  serviceName: dv-gaisin-kassym-8605-clickhouse
+  replicas: 1
+  selector:
+    matchLabels:
+      app: clickhouse
+  template:
+    metadata:
+      labels:
+        app: clickhouse
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:25.3@sha256:b627d7a9bc0e0c1bac26cdbe9d2fc6316faa29c5d8a174f28f5abd57d0fa6ba2
+          env:
+            - name: CLICKHOUSE_DB
+              value: campus
+            - name: CLICKHOUSE_USER
+              value: analytics
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dv-gaisin-kassym-8605-clickhouse-secrets
+                  key: CLICKHOUSE_PASSWORD
+          ports:
+            - name: http
+              containerPort: 8123
+            - name: native
+              containerPort: 9000
+          resources:
+            requests:
+              cpu: 150m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1536Mi
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: clickhouse-server-config
+              mountPath: /etc/clickhouse-server/config.d/low-resource.xml
+              subPath: low-resource.xml
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/clickhouse
+            - name: tmp
+              mountPath: /tmp
+            - name: generated-users
+              mountPath: /etc/clickhouse-server/users.d
+            - name: logs
+              mountPath: /var/log/clickhouse-server
+      volumes:
+        - name: clickhouse-server-config
+          configMap:
+            name: dv-gaisin-kassym-8605-clickhouse-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: generated-users
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: logs
+          emptyDir:
+            sizeLimit: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 10Gi

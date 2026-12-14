@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-gaisin-kassym-8605-mysql-exporter
+  namespace: dv-gaisin-kassym-8605-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gym-mysql-exporter
+  template:
+    metadata:
+      labels:
+        app: gym-mysql-exporter
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mysql-exporter
+          image: prom/mysqld-exporter:v0.21.0
+          args:
+            - --mysqld.address=$(MYSQL_ADDRESS)
+            - --mysqld.username=app_ro
+            - --no-collect.slave_status
+          env:
+            - name: MYSQL_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: dv-gaisin-kassym-8605-monitoring-targets
+                  key: mysql-address
+            - name: MYSQLD_EXPORTER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dv-gaisin-kassym-8605-db-readonly
+                  key: DB_PASSWORD
+          ports:
+            - {name: metrics, containerPort: 9104}
+          readinessProbe:
+            httpGet: {path: /, port: metrics}
+          livenessProbe:
+            httpGet: {path: /, port: metrics}
+          resources:
+            requests: {cpu: 20m, memory: 24Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-gaisin-kassym-8605-mysql-exporter
+  namespace: dv-gaisin-kassym-8605-monitoring
+  labels:
+    app: gym-mysql-exporter
+spec:
+  selector:
+    app: gym-mysql-exporter
+  ports:
+    - {name: metrics, port: 9104, targetPort: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dv-gaisin-kassym-8605-mysql-exporter
+  namespace: dv-gaisin-kassym-8605-monitoring
+spec:
+  selector:
+    matchLabels:
+      app: gym-mysql-exporter
+  endpoints:
+    - port: metrics
+      interval: 15s
+      scrapeTimeout: 5s

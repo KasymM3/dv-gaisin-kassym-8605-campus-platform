@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-gaisin-kassym-8605-config
+  namespace: dv-gaisin-kassym-8605
+data:
+  APP_NAME: Gym classes
+  APP_OWNER: Gym classes
+  AWS_DEFAULT_REGION: DEPLOY_AWS_REGION
+  AWS_EC2_METADATA_DISABLED: "true"
+  AWS_CONFIG_FILE: /etc/gym/aws-config
+  BUCKET: DEPLOY_STORAGE_BUCKET
+  CLICKHOUSE_URL: 'clickhouse://analytics:${CLICKHOUSE_PASSWORD}@dv-gaisin-kassym-8605-clickhouse:8123/campus'
+  DB_AUTO_CREATE_SCHEMA: "false"
+  DB_URL: 'mysql+pymysql://app_rw:${DB_PASSWORD}@DEPLOY_MYSQL_IP:3306/campus'
+  LOG_FORMAT: json
+  LOG_LEVEL: INFO
+  MINIMUM_LENGTH: "13"
+  STORAGE_BACKEND: s3
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-gaisin-kassym-8605-aws-sdk
+  namespace: dv-gaisin-kassym-8605
+data:
+  aws-config: |
+    [default]
+    credential_process = /bin/cat /var/run/secrets/gym-s3/credentials.json

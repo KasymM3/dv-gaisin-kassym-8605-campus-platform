@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: dv-gaisin-kassym-8605-app
+  namespace: dv-gaisin-kassym-8605-monitoring
+  labels:
+    gym-observability: enabled
+spec:
+  namespaceSelector:
+    matchNames: [dv-gaisin-kassym-8605]
+  selector:
+    matchLabels:
+      app: gym-classes
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 5s

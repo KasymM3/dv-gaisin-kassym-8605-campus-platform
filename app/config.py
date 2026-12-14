@@ -35,6 +35,7 @@ class Settings:
     log_level: str
     log_format: str
     password_min_length: int
+    db_auto_create_schema: bool = True
 
     @property
     def db_engine(self) -> str:
@@ -80,6 +81,10 @@ def load_settings() -> Settings:
     if not bucket:
         raise ConfigError(f"BUCKET is required for STORAGE_BACKEND={backend}")
 
+    auto_create_schema = (env("DB_AUTO_CREATE_SCHEMA", "true") or "").lower()
+    if auto_create_schema not in ("true", "false"):
+        raise ConfigError("DB_AUTO_CREATE_SCHEMA must be true or false")
+
     return Settings(
         app_name=env("APP_NAME", "campus-app"),
         app_owner=env("APP_OWNER", "unknown student"),
@@ -93,4 +98,5 @@ def load_settings() -> Settings:
         log_level=(env("LOG_LEVEL", "INFO") or "INFO").upper(),
         log_format=(env("LOG_FORMAT", "json") or "json").lower(),
         password_min_length=int(env("PASSWORD_MIN_LENGTH", "12") or 12),
+        db_auto_create_schema=auto_create_schema == "true",
     )

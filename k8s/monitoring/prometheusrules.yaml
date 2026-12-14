@@ -1,0 +1,43 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dv-gaisin-kassym-8605-alerts
+  namespace: dv-gaisin-kassym-8605-monitoring
+  labels:
+    gym-observability: enabled
+spec:
+  groups:
+    - name: gym-classes
+      rules:
+        - alert: GymHighErrorRate
+          expr: |
+            100 * (
+              sum(rate(http_requests_total{namespace="dv-gaisin-kassym-8605",route!~"/(healthz|readyz|metrics)",status=~"5.."}[5m])) or vector(0)
+            ) / clamp_min(
+              sum(rate(http_requests_total{namespace="dv-gaisin-kassym-8605",route!~"/(healthz|readyz|metrics)"}[5m])),
+              0.000001
+            ) > 3
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: Gym classes HTTP 5xx rate above 3%
+        - alert: GymHighLatency
+          expr: |
+            histogram_quantile(0.95, sum by (le) (
+              rate(http_request_duration_seconds_bucket{namespace="dv-gaisin-kassym-8605",route!~"/(healthz|readyz|metrics)"}[5m])
+            )) > 0.6
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: Gym classes HTTP p95 latency above 600 ms
+        - alert: GymMySQLDown
+          expr: |
+            mysql_up{namespace="dv-gaisin-kassym-8605-monitoring",service="dv-gaisin-kassym-8605-mysql-exporter"} == 0
+            or absent(mysql_up{namespace="dv-gaisin-kassym-8605-monitoring",service="dv-gaisin-kassym-8605-mysql-exporter"})
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: Gym classes MySQL is unreachable from its exporter

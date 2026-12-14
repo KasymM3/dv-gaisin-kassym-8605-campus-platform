@@ -1,0 +1,60 @@
+fullnameOverride: dv-gaisin-kassym-8605-monitoring
+defaultRules:
+  create: false
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 7d
+    retentionSize: 4GB
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 768Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 5Gi
+    ruleSelector:
+      matchLabels:
+        gym-observability: enabled
+    podMonitorSelector:
+      matchLabels:
+        gym-observability: enabled
+    serviceMonitorSelectorNilUsesHelmValues: false
+alertmanager:
+  enabled: true
+grafana:
+  fullnameOverride: dv-gaisin-kassym-8605-grafana
+  admin:
+    existingSecret: dv-gaisin-kassym-8605-grafana-secrets # gitleaks:allow (Kubernetes resource name)
+    userKey: admin-user
+    passwordKey: admin-password
+  defaultDashboardsEnabled: false
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: dv-gaisin-kassym-8605-monitoring
+  additionalDataSources:
+    - name: Loki
+      uid: gym-loki
+      type: loki
+      access: proxy
+      url: http://dv-gaisin-kassym-8605-loki:3100
+      editable: false
+  persistence:
+    enabled: true
+    size: 1Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}
