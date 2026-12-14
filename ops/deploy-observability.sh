@@ -10,6 +10,10 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 prefix=dv-gaisin-kassym-8605
 namespace="$prefix-monitoring"
 
+if [[ -z ${KUBECONFIG:-} && -r /etc/rancher/k3s/k3s.yaml ]]; then
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+fi
+
 for suffix in grafana-secrets db-readonly; do
   kubectl -n "$namespace" get secret "$prefix-$suffix" >/dev/null
 done
