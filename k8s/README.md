@@ -26,8 +26,8 @@ The role and host permissions are defined in Terraform for the AWS own-account
 track. A lab profile requires permissions for an equivalent storage role.
 
 The HPA targets 60% of requested CPU, with a minimum of two replicas and
-a maximum of three on the current 2 GiB node. The stress run reached five
-replicas and saturated the node's memory and disk I/O.
+a maximum of three. The initial stress run on a 2 GiB node saturated memory
+and disk I/O. The reviewed observability setup uses an 8 GiB k3s instance.
 Service and Ingress expose the app on the public HTTP address from Terraform.
 ClickHouse has no public Ingress. Only the application Pods reach its HTTP port.
 Use a query through the application's approved network path or run the
