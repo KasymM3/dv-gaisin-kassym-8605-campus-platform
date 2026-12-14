@@ -97,7 +97,7 @@ Secrets can also come from a mounted file using the corresponding `*_FILE` envir
 
 ## AWS infrastructure
 
-Terraform provisions the VPC, public and private subnets, three EC2 instances, the NAT route, the S3 gateway endpoint, ECR, S3 and Secrets Manager placeholders. The cloud arrangement uses two `t3.small` instances (k3s and MySQL) and a `t3.micro` NAT instance. The MySQL data disk is a separate encrypted gp3 volume. The deployment uses EC2 instance profiles, and CI uses short-lived AWS sessions.
+Terraform provisions the VPC, public and private subnets, three EC2 instances, the NAT route, the S3 gateway endpoint, ECR, S3 and Secrets Manager placeholders. The cloud arrangement uses an 8 GiB `m7i-flex.large` for k3s, a `t3.small` for private MySQL and a `t3.micro` NAT instance. The MySQL data disk is a separate encrypted gp3 volume. The deployment uses EC2 instance profiles, and CI uses short-lived AWS sessions.
 
 ## Deployment from scratch
 
@@ -136,9 +136,9 @@ Terraform creates named Secrets Manager entries. Seed or rotate values outside T
 
 ## CI/CD pipeline
 
-Pull requests must pass the `merge-gate` on protected `main`. CI runs lint, tests, container build, Trivy image and configuration scans, Gitleaks, pip-audit and password-policy tests. A merge to `main` publishes an image tagged with its Git SHA, and SSM deploys the image digest to k3s. A `v*` tag starts the semver pipeline behind manual approval in `prod`.
+Pull requests must pass the `merge-gate` on protected `main`. CI runs lint, tests, container build, Trivy image vulnerability, image secret and IaC scans, Gitleaks, pip-audit and password-policy tests. A merge to `main` publishes an image tagged with its Git SHA, and SSM deploys the image digest to k3s while five workers check public requests for at least 120 seconds. A `v*` tag starts the semver pipeline behind manual approval in `prod`.
 
-[Blocked password-policy run](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/48979495955) · [CD rollout and load test](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/49111589739) · [Approved v0.1.0 deploy](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/49112164001/attempts/3)
+[Blocked password-policy run](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/48979495955) · [CD after the infrastructure merge](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/49307384207) · [Approved v0.1.0 deploy](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/actions/runs/49112164001/attempts/3)
 
 ## Monitoring and logging
 
@@ -169,7 +169,11 @@ The workflow checks that the previous ECR digest is available, restores the prev
 
 ## Cost estimate
 
-The observed AWS configuration is estimated at **$54.72 per 730-hour month** before credits and taxes, using the usage assumptions in [the cost breakdown](docs/aws-cost-estimate.md). It uses a NAT instance and has no managed NAT Gateway. Before teardown, preserve the needed data and evidence outside the stack. Remove the CI/CD Terraform stack before the foundation stack.
+The AWS configuration is estimated at **$109.44 per 730-hour month** before credits and taxes after the k3s resize, using the assumptions in [the cost breakdown](docs/aws-cost-estimate.md). The account-wide AWS Budget is **$120/month** before credits, with email alerts at 80% and 100%. The private subnet uses a NAT instance. Before teardown, preserve the needed data and evidence outside the stack. Remove the CI/CD Terraform stack before the foundation stack.
+
+## Demo video
+
+[Gym classes AWS walkthrough (MP4)](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/releases/download/v1.0.0/gym-classes-demo.mp4)
 
 ## Architecture decisions
 

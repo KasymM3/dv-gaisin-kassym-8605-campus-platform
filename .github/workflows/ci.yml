@@ -87,6 +87,13 @@ jobs:
         with:
           version: v0.77.0
       - run: trivy image --image-src docker --scanners vuln --no-progress --severity HIGH,CRITICAL --exit-code 1 gym-classes:ci
+      - name: Check image layers and configuration for secrets
+        run: |
+          trivy image --image-src docker --scanners secret --image-config-scanners secret \
+            --no-progress --exit-code 1 --format json \
+            --output "$RUNNER_TEMP/image-secrets.json" gym-classes:ci
+          jq '{targets: [.Results[]? | {class: .Class, findings: (.Secrets // [] | length)}]}' \
+            "$RUNNER_TEMP/image-secrets.json"
 
   iac:
     runs-on: ubuntu-latest
