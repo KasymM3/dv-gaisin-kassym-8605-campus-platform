@@ -171,10 +171,6 @@ The workflow checks that the previous ECR digest is available, restores the prev
 
 The AWS configuration is estimated at **$109.44 per 730-hour month** before credits and taxes after the k3s resize, using the assumptions in [the cost breakdown](docs/aws-cost-estimate.md). The account-wide AWS Budget is **$120/month** before credits, with email alerts at 80% and 100%. The private subnet uses a NAT instance. Before teardown, preserve the needed data and evidence outside the stack. Remove the CI/CD Terraform stack before the foundation stack.
 
-## Demo video
-
-[Gym classes AWS walkthrough (MP4)](https://github.com/KasymM3/dv-gaisin-kassym-8605-campus-platform/releases/download/v1.0.0/gym-classes-demo.mp4)
-
 ## Architecture decisions
 
 - [0001 · One-node k3s](docs/adr/0001-k3s.md)
